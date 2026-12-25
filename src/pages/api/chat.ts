@@ -10,9 +10,10 @@ import { MAX_BODY_BYTES, parseMessages, type ErrorCode } from '../../lib/chat/pr
 export const prerender = false;
 
 /** El más económico y rápido (docs/chat-ia.md → "Modelo y parámetros"). */
-const MODEL = 'claude-haiku-4-5';
-const MAX_TOKENS = 400;
-/** Una respuesta de 400 tokens tarda pocos segundos; sin esto, el SDK esperaría hasta 10 minutos. */
+const MODEL = 'claude-haiku-5-5';
+/** Incluye el razonamiento del modelo, que no se ve: con un tope justo, la respuesta saldría cortada o vacía. */
+const MAX_TOKENS = 2048;
+/** La respuesta más larga posible tarda pocos segundos; sin esto, el SDK esperaría hasta 10 minutos. */
 const TIMEOUT_MS = 30_000;
 const LANGUAGE: Record<Locale, string> = { es: 'español', en: 'English' };
 
@@ -22,7 +23,7 @@ const noStore = { 'cache-control': 'no-store' };
  * Una línea por petición, solo con el resultado y la duración (docs/chat-ia.md → "Privacidad").
  * Nunca mensajes, respuestas, IP, clave ni objetos de error: pueden llevar cualquiera de ellos dentro.
  */
-type Outcome = 'ok' | ErrorCode | 'missing_key' | 'limit_error' | 'stream' | 'cancelled';
+type Outcome = 'ok' | ErrorCode | 'missing_key' | 'limit_error' | 'refusal' | 'truncated' | 'stream' | 'cancelled';
 const log = (outcome: Outcome, start: number, status?: number) =>
   console.log(JSON.stringify({ chat: outcome, ms: Date.now() - start, ...(status ? { status } : {}) }));
 
@@ -57,10 +58,10 @@ export const POST: APIRoute = async ({ request, url }) => {
     return Response.json({ code: 'upstream' }, { status: 502, headers: noStore });
   }
 
-  // Si KV no responde, no se sabe cuánto se ha gastado: mejor no llamar a la API.
+  // Si no se puede contar el mensaje, no se sabe cuánto se ha gastado: no se llama a la API.
   let limit;
   try {
-    limit = await consume(env.RATE_LIMIT, request.headers.get('cf-connecting-ip') ?? 'local');
+    limit = await consume(request.headers.get('cf-connecting-ip') ?? 'local');
   } catch {
     log('limit_error', start);
     return Response.json({ code: 'upstream' }, { status: 502, headers: noStore });
@@ -73,6 +74,7 @@ export const POST: APIRoute = async ({ request, url }) => {
     stream = await client.messages.create({
       model: MODEL,
       max_tokens: MAX_TOKENS,
+      output_config: { effort: 'low' }, // preguntas sencillas: razona poco o nada
       stream: true,
       // Instrucciones y contexto son iguales en todas las peticiones: van en caché.
       // El idioma de la página y la fecha (para calcular la edad) cambian: van después del punto de caché.
@@ -92,10 +94,15 @@ export const POST: APIRoute = async ({ request, url }) => {
   let cancelled = false;
   const text = new ReadableStream<Uint8Array>({
     async start(controller) {
+      let stop: Anthropic.StopReason | null = null;
+      let empty = true;
       try {
         for await (const event of stream) {
           if (event.type === 'content_block_delta' && event.delta.type === 'text_delta') {
+            empty = false;
             controller.enqueue(encoder.encode(event.delta.text));
+          } else if (event.type === 'message_delta') {
+            stop = event.delta.stop_reason;
           }
         }
       } catch {
@@ -105,7 +112,15 @@ export const POST: APIRoute = async ({ request, url }) => {
         if (!cancelled) controller.error(new Error('upstream'));
         return;
       }
-      log('ok', start);
+      // El modelo se ha negado a contestar: lo que haya escrito no vale como respuesta.
+      if (stop === 'refusal') {
+        log('refusal', start);
+        controller.error(new Error('refusal'));
+        return;
+      }
+      // Al llegar a MAX_TOKENS la frase se queda a medias: que se note. Sin texto, el cliente muestra su error.
+      if (stop === 'max_tokens' && !empty) controller.enqueue(encoder.encode('…'));
+      log(stop === 'max_tokens' ? 'truncated' : 'ok', start);
       controller.close();
     },
     cancel() {

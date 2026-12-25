@@ -313,4 +313,18 @@ const textWithHeading = !data.snippet;
       width: clamp(33.75rem, 42vw, 70rem);
     }
   }
+
+  /* 05 · En tabletas en horizontal, "Frameworks" y el código no caben a su ancho: menos separación, y la
+     columna del código encoge y entra en el margen, sin llegar a menos de 1.5rem del borde. */
+  @media (min-width: 64rem) and (max-width: 73rem) {
+    [data-chapter='05'] .content {
+      gap: 2rem;
+    }
+
+    [data-chapter='05'] .aside {
+      flex-shrink: 1;
+      min-width: 0;
+      margin-right: calc(max(1.5rem, env(safe-area-inset-right)) - var(--gutter-right));
+    }
+  }
 </style>

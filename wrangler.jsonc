@@ -1,9 +1,12 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "klykov-me",
+  "main": "./src/worker.ts",
   "compatibility_date": "2026-09-26",
   "assets": { "not_found_handling": "404-page" },
-  // Contadores anónimos del chat (docs/chat-ia.md). Sin "id": Wrangler la crea en el primer despliegue.
-  "kv_namespaces": [{ "binding": "RATE_LIMIT" }]
+  // Contadores anónimos del chat (docs/chat-ia.md → "Límites"). Cloudflare los crea en el primer despliegue.
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["ChatLimits"] }],
+  // Vistas previas de otras ramas: con sus propios contadores y sin la clave (el chat responde con un error).
+  "previews": {}
   // Secreto: ANTHROPIC_API_KEY (panel de Cloudflare o `npx wrangler secret put ANTHROPIC_API_KEY`).
 }
