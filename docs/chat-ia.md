@@ -63,7 +63,7 @@ En el log, el resultado es uno de: `ok`, `invalid`, `limit_user`, `limit_global`
 
 Se construye en el servidor con:
 
-1. `src/ai/system-prompt.md`: identidad, tono, reglas y límites. **Borrador con las reglas de este documento y marcadores: lo completa el autor.**
+1. `src/ai/system-prompt.md`: identidad, tono, reglas y límites. Lo mantiene el autor.
 2. `src/ai/cv.md`: CV público.
 3. Notas publicadas en español: título, fecha, etiquetas y texto.
 4. `src/data/uses.yaml` en texto plano.
