@@ -15,15 +15,16 @@ Un chat en el capítulo 06 de la portada que responde como una versión IA del a
 ```
 Navegador ── POST /api/chat ──► src/pages/api/chat.ts (Cloudflare, on-demand)
                                    │ 1. valida entrada
-                                   │ 2. comprueba límites (KV)
+                                   │ 2. comprueba y cuenta (Durable Object)
                                    │ 3. construye el contexto
                                    └─► API de Claude (streaming) ──► respuesta en streaming al navegador
 ```
 
 - `src/pages/api/chat.ts` con `export const prerender = false`. Es la única ruta dinámica.
-- Secretos y bindings de Cloudflare: `ANTHROPIC_API_KEY` (secreto) y `RATE_LIMIT` (KV).
+- Secreto de Cloudflare: `ANTHROPIC_API_KEY`.
 - En local, los secretos van en `.dev.vars` (en `.gitignore`): `ANTHROPIC_API_KEY=...`. Sin clave, `npm run dev` responde con textos simulados para probar la interfaz; en producción, sin clave, devuelve `upstream`.
-- La KV `RATE_LIMIT` está declarada en `wrangler.jsonc` sin `id`: Wrangler la crea en el primer despliegue. En local la simula.
+- Los contadores viven en un Durable Object, `ChatLimits` (`src/lib/chat/limits.ts`). Lo exporta `src/worker.ts`, la entrada del Worker, y lo declara `migrations` en `wrangler.jsonc`: se crea solo al desplegar. En local, Wrangler lo simula.
+- Las vistas previas de Cloudflare tienen sus propios contadores y no reciben la clave: el chat responde ahí con `upstream`.
 - Con el Worker, las rutas inexistentes pasan por Astro: `src/middleware.ts` las devuelve a los assets para que se sirva la 404 de cada idioma.
 - Código: `src/lib/chat/` (contrato, límites, contexto) y `src/components/Chat/` (interfaz; `chat.ts` se carga con `import()`).
 
@@ -47,7 +48,7 @@ Respuesta: texto en streaming (`text/event-stream` o `text/plain` por trozos). E
 | 429 | `limit_global` | "Hoy he llegado a mi límite de conversaciones. Escríbeme a {email}." |
 | 502 | `upstream` | "Ahora mismo no puedo responder. Prueba en un rato." |
 
-`upstream` cubre también: falta la clave, KV no responde al comprobar los límites (no se llama a la API), la API tarda más de 30 s o la respuesta se corta a mitad (el servidor cierra la conexión con error y el cliente no guarda la respuesta truncada). Si falla una escritura en KV (admite una por segundo en la misma clave), el mensaje pasa sin contar.
+`upstream` cubre también: falta la clave, no se puede contar el mensaje (entonces no se llama a la API), la API tarda más de 30 s o la respuesta se corta a mitad (el servidor cierra la conexión con error y el cliente no guarda la respuesta truncada).
 
 En el log, el resultado es uno de: `ok`, `invalid`, `limit_user`, `limit_global`, `upstream`, `missing_key`, `limit_error`, `stream` (cortada a mitad) o `cancelled` (el visitante cerró el chat).
 
@@ -71,11 +72,12 @@ Si el contexto crece mucho, usa solo título y descripción de las notas. Aprove
 
 ## Límites
 
-- **Por visitante:** 20 mensajes al día. Clave en KV: hash SHA-256 de `IP + sal diaria`. Nunca se guarda la IP en claro.
+- **Por visitante:** 20 mensajes al día. Se guarda con el hash SHA-256 de `IP + sal diaria`, nunca con la IP en claro. Las direcciones IPv6 del mismo bloque /64 son la misma conexión y cuentan como un visitante.
 - **Global:** 300 mensajes al día.
 - **Gasto:** tope mensual configurado en la consola de Anthropic (el autor decide la cifra). Es la red de seguridad final.
-- Las claves de KV caducan a las 24 h (`expirationTtl`).
-- El plan gratuito de KV tiene límites de escrituras diarias; con estos límites es suficiente. Si se quedara corto, pasar el contador a Durable Objects o al rate limiting de Cloudflare.
+- Un solo Durable Object cuenta todos los mensajes, de uno en uno, antes de llamar a la API: una ráfaga no puede pasarse del límite. KV no sirve para esto, porque dos peticiones a la vez leen el mismo número.
+- Los contadores y la sal se borran al acabar el día (UTC).
+- Pruebas: `tests/chat-limits*.test.ts`, contra el build de producción y con la API de Claude simulada.
 
 ## Seguridad frente a abusos
 

@@ -57,10 +57,10 @@ export const POST: APIRoute = async ({ request, url }) => {
     return Response.json({ code: 'upstream' }, { status: 502, headers: noStore });
   }
 
-  // Si KV no responde, no se sabe cuánto se ha gastado: mejor no llamar a la API.
+  // Si no se puede contar el mensaje, no se sabe cuánto se ha gastado: no se llama a la API.
   let limit;
   try {
-    limit = await consume(env.RATE_LIMIT, request.headers.get('cf-connecting-ip') ?? 'local');
+    limit = await consume(request.headers.get('cf-connecting-ip') ?? 'local');
   } catch {
     log('limit_error', start);
     return Response.json({ code: 'upstream' }, { status: 502, headers: noStore });

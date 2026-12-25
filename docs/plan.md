@@ -21,7 +21,7 @@ Chat de la versión IA:
 - [x] `src/ai/system-prompt.md` completado a partir de una entrevista con el autor (tono, casos concretos, opiniones y temas).
 - [x] Secreto `ANTHROPIC_API_KEY` en el Worker de Cloudflare y en `.dev.vars` en local.
 - [ ] Tope de gasto mensual en la consola de Anthropic.
-- [ ] Comprobar en el primer despliegue que Wrangler ha creado la KV `RATE_LIMIT`. Si el despliegue falla por la KV: créala en Cloudflare (Storage & Databases → KV) y pon su `id` en `wrangler.jsonc`.
+- [ ] Tras desplegar los contadores nuevos, comprobar en Cloudflare (Workers & Pages → klykov-me) que existe el Durable Object `ChatLimits` y que el chat responde. Después se puede borrar la KV de `RATE_LIMIT`, que ya no se usa.
 
 Revisión en dispositivos reales:
 
@@ -88,7 +88,7 @@ Lanzamiento:
 ## Fase 7 · Chat de la versión IA
 
 - [x] Interfaz del chat (cerrado y abierto) con respuestas simuladas (en `npm run dev` sin clave).
-- [x] `/api/chat` con streaming, límites en KV y mensajes de error.
+- [x] `/api/chat` con streaming, límites y mensajes de error.
 - [x] Construcción del contexto (CV, notas en español y /uses, con prompt caching).
 - [x] Enlace "¿Te queda alguna duda? Pregúntale a mi versión IA" al final de cada nota.
 - El `system-prompt.md`, el CV, la clave y el tope de gasto están en "Pendiente del autor".
