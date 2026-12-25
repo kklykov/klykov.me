@@ -23,7 +23,7 @@ const noStore = { 'cache-control': 'no-store' };
  * Una línea por petición, solo con el resultado y la duración (docs/chat-ia.md → "Privacidad").
  * Nunca mensajes, respuestas, IP, clave ni objetos de error: pueden llevar cualquiera de ellos dentro.
  */
-type Outcome = 'ok' | ErrorCode | 'missing_key' | 'limit_error' | 'refusal' | 'stream' | 'cancelled';
+type Outcome = 'ok' | ErrorCode | 'missing_key' | 'limit_error' | 'refusal' | 'truncated' | 'stream' | 'cancelled';
 const log = (outcome: Outcome, start: number, status?: number) =>
   console.log(JSON.stringify({ chat: outcome, ms: Date.now() - start, ...(status ? { status } : {}) }));
 
@@ -95,9 +95,11 @@ export const POST: APIRoute = async ({ request, url }) => {
   const text = new ReadableStream<Uint8Array>({
     async start(controller) {
       let stop: Anthropic.StopReason | null = null;
+      let empty = true;
       try {
         for await (const event of stream) {
           if (event.type === 'content_block_delta' && event.delta.type === 'text_delta') {
+            empty = false;
             controller.enqueue(encoder.encode(event.delta.text));
           } else if (event.type === 'message_delta') {
             stop = event.delta.stop_reason;
@@ -116,7 +118,9 @@ export const POST: APIRoute = async ({ request, url }) => {
         controller.error(new Error('refusal'));
         return;
       }
-      log('ok', start);
+      // Al llegar a MAX_TOKENS la frase se queda a medias: que se note. Sin texto, el cliente muestra su error.
+      if (stop === 'max_tokens' && !empty) controller.enqueue(encoder.encode('…'));
+      log(stop === 'max_tokens' ? 'truncated' : 'ok', start);
       controller.close();
     },
     cancel() {

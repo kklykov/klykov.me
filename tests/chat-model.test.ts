@@ -1,6 +1,6 @@
 // Qué se pide al modelo y qué se hace con su respuesta, contra el build de producción: `npm run build` antes.
 import assert from 'node:assert/strict';
-import { after, before, beforeEach, describe, it } from 'node:test';
+import { after, afterEach, before, describe, it } from 'node:test';
 import { startChat } from './chat-server.ts';
 
 describe('modelo del chat', () => {
@@ -8,8 +8,8 @@ describe('modelo del chat', () => {
   before(async () => {
     chat = await startChat();
   });
-  beforeEach(() => {
-    chat.server.clearLogs();
+  afterEach(async () => {
+    await chat.server.reset(); // conexiones nuevas: una respuesta cortada con error estropea la siguiente petición
     chat.calls.length = 0;
   });
   after(() => chat.close());
@@ -30,5 +30,17 @@ describe('modelo del chat', () => {
     chat.state.reply = { text: ['Empiezo y '], stop: 'refusal' };
     assert.ok(!(await chat.ask('192.0.2.1')).body); // sin texto, el cliente muestra su mensaje de error
     assert.deepEqual(chat.outcomes(), ['refusal']);
+  });
+
+  it('si la respuesta llega al tope de tokens, acaba en puntos suspensivos y consta en el log', async () => {
+    chat.state.reply = { text: ['Empecé con'], stop: 'max_tokens' };
+    assert.equal((await chat.ask('192.0.2.1')).body, 'Empecé con…');
+    assert.deepEqual(chat.outcomes(), ['truncated']);
+  });
+
+  it('si llega al tope antes de escribir nada, no se inventa una respuesta', async () => {
+    chat.state.reply = { text: [], stop: 'max_tokens' };
+    assert.ok(!(await chat.ask('192.0.2.1')).body);
+    assert.deepEqual(chat.outcomes(), ['truncated']);
   });
 });

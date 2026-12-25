@@ -50,7 +50,7 @@ Respuesta: texto en streaming (`text/event-stream` o `text/plain` por trozos). E
 
 `upstream` cubre también: falta la clave, no se puede contar el mensaje (entonces no se llama a la API), la API tarda más de 30 s, el modelo se niega a contestar o la respuesta se corta a mitad (en estos dos casos el servidor cierra la conexión con error y el cliente no guarda la respuesta truncada).
 
-En el log, el resultado es uno de: `ok`, `invalid`, `limit_user`, `limit_global`, `upstream`, `missing_key`, `limit_error`, `refusal` (el modelo se ha negado), `stream` (cortada a mitad) o `cancelled` (el visitante cerró el chat).
+En el log, el resultado es uno de: `ok`, `invalid`, `limit_user`, `limit_global`, `upstream`, `missing_key`, `limit_error`, `refusal` (el modelo se ha negado), `truncated` (llegó a `max_tokens`: la respuesta acaba en «…»), `stream` (cortada a mitad) o `cancelled` (el visitante cerró el chat).
 
 ## Modelo y parámetros
 
