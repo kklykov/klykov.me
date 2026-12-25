@@ -44,7 +44,7 @@ export async function startChat(configPath = 'dist/server/wrangler.json') {
         headers: { 'content-type': 'application/json', origin: ORIGIN, 'cf-connecting-ip': ip },
         body: JSON.stringify({ messages: [{ role: 'user', content: '¿Cómo empezaste?' }], lang: 'es' }),
       });
-      // Una respuesta cortada llega como error al leer el cuerpo.
+      // Si el servidor cierra la conexión con error, el cuerpo llega vacío o falla al leerlo.
       const body = await response.text().catch(() => null);
       return { status: response.status, body, code: response.ok || !body ? undefined : (JSON.parse(body).code as string) };
     },

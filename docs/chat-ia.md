@@ -48,15 +48,15 @@ Respuesta: texto en streaming (`text/event-stream` o `text/plain` por trozos). E
 | 429 | `limit_global` | "Hoy he llegado a mi límite de conversaciones. Escríbeme a {email}." |
 | 502 | `upstream` | "Ahora mismo no puedo responder. Prueba en un rato." |
 
-`upstream` cubre también: falta la clave, no se puede contar el mensaje (entonces no se llama a la API), la API tarda más de 30 s o la respuesta se corta a mitad (el servidor cierra la conexión con error y el cliente no guarda la respuesta truncada).
+`upstream` cubre también: falta la clave, no se puede contar el mensaje (entonces no se llama a la API), la API tarda más de 30 s, el modelo se niega a contestar o la respuesta se corta a mitad (en estos dos casos el servidor cierra la conexión con error y el cliente no guarda la respuesta truncada).
 
-En el log, el resultado es uno de: `ok`, `invalid`, `limit_user`, `limit_global`, `upstream`, `missing_key`, `limit_error`, `stream` (cortada a mitad) o `cancelled` (el visitante cerró el chat).
+En el log, el resultado es uno de: `ok`, `invalid`, `limit_user`, `limit_global`, `upstream`, `missing_key`, `limit_error`, `refusal` (el modelo se ha negado), `stream` (cortada a mitad) o `cancelled` (el visitante cerró el chat).
 
 ## Modelo y parámetros
 
-- Modelo: el más económico y rápido disponible de Claude: `claude-haiku-4-5` (confirmado el 30.09.2026). Cambiarlo es una línea en `src/pages/api/chat.ts`.
-- Con Haiku 4.5 el prompt caching solo actúa si instrucciones + contexto superan unos 4096 tokens; por debajo, simplemente no se cachea.
-- `max_tokens`: 400. Respuestas cortas: 2–4 frases.
+- Modelo: el más económico y rápido disponible de Claude: `claude-haiku-5-5` (confirmado el 25.12.2026; Anthropic no lo retirará antes del 07.10.2027). Antes de cambiarlo, lee su guía de migración: cada modelo acepta parámetros distintos.
+- `effort: low`: Haiku 5.5 razona por defecto y para estas preguntas basta con el nivel más bajo.
+- `max_tokens`: 2048. Es un tope de seguridad que incluye el razonamiento; las respuestas son de 2–4 frases porque lo piden las instrucciones.
 - Idioma: el de la página (`lang`), aunque responde en el idioma en que le escriban.
 
 ## Contexto
