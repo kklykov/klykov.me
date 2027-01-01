@@ -26,7 +26,7 @@ npm run dev
 | `npm run build` | Build for production |
 | `npm run preview` | Preview the production build |
 | `npm run check` | Type-check code and content |
-| `npm test` | Test the chat endpoint against the production build |
+| `npm test` | Test the chat endpoint and the generated images against the production build |
 
 ## Content
 
