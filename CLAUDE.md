@@ -22,7 +22,7 @@ No añadas dependencias sin justificarlo en el commit: cada dependencia es mante
 - `npm run build`: build de producción
 - `npm run preview`: previsualizar el build
 - `npm run check`: `astro check` (tipos y contenido)
-- `npm test`: pruebas del chat (`node --test`) contra el build de producción, con la API de Claude simulada. Necesita un `npm run build` reciente.
+- `npm test`: pruebas del chat (con la API de Claude simulada) y del formato de las imágenes (`node --test`), contra el build de producción. Necesita un `npm run build` reciente.
 
 La redirección de `/` a `/es/` está en `redirects` de `astro.config.mjs` (Cloudflare la sirve como 301 desde `_redirects`).
 
@@ -54,7 +54,7 @@ src/
 src/worker.ts                # entrada del Worker: la de Astro más el contador del chat (Durable Object)
 src/middleware.ts            # devuelve las 404 del Worker a los assets (404 por idioma)
 src/env.d.ts                 # tipos mínimos del Worker (Durable Object, secreto, ASSETS)
-tests/                       # pruebas del chat (npm test)
+tests/                       # pruebas del chat y de las imágenes (npm test)
 public/                      # favicon, apple-touch-icon, og/ (imágenes para compartir), robots.txt
 ```
 
